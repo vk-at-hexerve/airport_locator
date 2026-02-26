@@ -1,0 +1,17 @@
+# Environments
+.env
+
+# Pytest / Coverage
+.pytest_cache/
+__pycache__/
+*.pyc
+*.pyo
+
+# Venv
+env/
+venv/
+.venv/
+
+# IDEs
+.vscode/
+.idea/
