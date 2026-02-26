@@ -59,6 +59,37 @@ def test_search_airports_pagination():
         # Verify pagination actually shifted results
         assert data1["data"] != data2["data"]
 
+def test_search_airports_isnull_filters():
+    # Test finding only airports WITHOUT an IATA code
+    response = client.get("/api/v1/airports/search", headers=VALID_HEADERS, params={"city": "a", "iata_code__isnull": True})
+    assert response.status_code == 200
+    data = response.json()
+    assert all(not apt.get("iata_code") or str(apt.get("iata_code")).strip() == "" for apt in data["data"])
+
+    # Test finding only airports WITH an IATA code
+    response2 = client.get("/api/v1/airports/search", headers=VALID_HEADERS, params={"city": "a", "iata_code__isnull": False})
+    assert response2.status_code == 200
+    data2 = response2.json()
+    assert all(bool(apt.get("iata_code")) and str(apt.get("iata_code")).strip() != "" for apt in data2["data"])
+
+def test_search_airports_or_filtering():
+    # Test OR filtering (City is 'London' OR country is 'France')
+    # Because of how the base code currently expects 'city' as a required param,
+    # we can pass city="London" and country="France" with or_filtering=True
+    response = client.get("/api/v1/airports/search", headers=VALID_HEADERS, params={
+        "city": "London",
+        "country": "France",
+        "or_filtering": True
+    })
+    assert response.status_code == 200
+    data = response.json()
+    
+    # Every returned airport should EITHER have City matching London OR Country matching France
+    for apt in data["data"]:
+        city_match = "london" in str(apt.get("city", "")).lower()
+        country_match = "france" in str(apt.get("country", "")).lower()
+        assert city_match or country_match
+
 def test_nearby_airports():
     # Test finding nearby airports (e.g., around JFK coordinates roughly: lat 40.64, lon -73.77)
     response = client.get("/api/v1/airports/nearby", headers=VALID_HEADERS, params={

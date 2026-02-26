@@ -29,9 +29,12 @@ async def search_airports(
     city: str = Query(..., description="Keywords for the city name (case-insensitive substring match)"),
     country: Optional[str] = Query(None, description="Exact or partial country name match"),
     iata_code: Optional[str] = Query(None, description="Exact IATA code match"),
+    iata_code__isnull: Optional[bool] = Query(None, description="If true, only returns airports without an IATA code. If false, only returns those with an IATA code."),
     icao_code: Optional[str] = Query(None, description="Exact ICAO code match"),
+    icao_code__isnull: Optional[bool] = Query(None, description="If true, only returns airports without an ICAO code. If false, only returns those with an ICAO code."),
     continent: Optional[str] = Query(None, description="Exact continent match"),
     status: Optional[str] = Query(None, description="Exact status match (e.g., 'Active')"),
+    or_filtering: bool = Query(False, description="If true, returns results matching ANY of the provided filters. If false, returns results matching ALL provided filters."),
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=1000)
 ):
@@ -39,32 +42,53 @@ async def search_airports(
     Search for airports matching the provided city keywords and optionally other filters.
     """
     airports = get_airports_data()
-    city_lower = city.lower()
+    city_lower = city.lower() if city else ""
     
     results = []
     
     for airport in airports:
+        # We track each provided filter to see if it passed
+        conditions = []
+        
         # Base filter: City match
-        if not airport.get("city") or city_lower not in str(airport["city"]).lower():
-            continue
+        city_val = str(airport.get("city", ""))
+        conditions.append(city_lower in city_val.lower())
             
         # Optional filters
-        if country and country.lower() not in str(airport.get("country", "")).lower():
-            continue
+        if country is not None:
+            conditions.append(country.lower() in str(airport.get("country", "")).lower())
             
-        if iata_code and str(airport.get("iata_code", "")).upper() != iata_code.upper():
-            continue
+        if iata_code is not None:
+            conditions.append(str(airport.get("iata_code", "")).upper() == iata_code.upper())
             
-        if icao_code and str(airport.get("icao_code", "")).upper() != icao_code.upper():
-            continue
+        if iata_code__isnull is not None:
+            airport_iata = airport.get("iata_code")
+            is_null = airport_iata is None or str(airport_iata).strip() == ""
+            conditions.append(is_null == iata_code__isnull)
             
-        if continent and str(airport.get("continent", "")).title() != continent.title():
-            continue
+        if icao_code is not None:
+            conditions.append(str(airport.get("icao_code", "")).upper() == icao_code.upper())
             
-        if status and str(airport.get("status", "")).title() != status.title():
-            continue
+        if icao_code__isnull is not None:
+            airport_icao = airport.get("icao_code")
+            is_null = airport_icao is None or str(airport_icao).strip() == ""
+            conditions.append(is_null == icao_code__isnull)
             
-        results.append(airport)
+        if continent is not None:
+            conditions.append(str(airport.get("continent", "")).title() == continent.title())
+            
+        if status is not None:
+            conditions.append(str(airport.get("status", "")).title() == status.title())
+            
+        # Evaluate based on 'or_filtering'
+        if or_filtering:
+            # If OR filtering is true, the airport is included if ANY conditions match
+            if any(conditions):
+                results.append(airport)
+        else:
+            # If AND filtering is true (default), the airport is included if ALL conditions match
+            if all(conditions):
+                results.append(airport)
         
     total = len(results)
     paginated_results = results[skip : skip + limit]
