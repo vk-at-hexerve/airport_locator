@@ -61,8 +61,3 @@ This repository includes a `vercel.json` configuration for Serverless Function d
 
 **Important Deployment Notes:**
 1. Configure the `API_INTERNAL_TOKEN` Environment Variable securely in your Vercel project dashboard.
-2. **GitHub Actions Auto-Deployment**: A workflow `.github/workflows/deploy.yml` has been added. To enable automatic Vercel deployments on push:
-   - Add the following Secrets to your GitHub repository -> Settings -> Secrets and variables -> Actions:
-     - `VERCEL_TOKEN`: Your personal Vercel Access Token (Account settings -> Tokens)
-     - `VERCEL_ORG_ID`: Your Vercel Organization ID (found in `.vercel/project.json` upon local link or org settings)
-     - `VERCEL_PROJECT_ID`: Your Vercel Project ID (found in `.vercel/project.json` upon local link or project settings)
